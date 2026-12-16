@@ -37,7 +37,8 @@ if [ -f promo-backup.zip ]; then
   adb shell "cat /data/local/tmp/backup.zip | run-as $PKG sh -c 'mkdir -p files && cat > files/promo-backup.zip'"
   adb shell rm -f /data/local/tmp/backup.zip
   adb shell am start -n $PKG/.MainActivity --es restore_path /data/data/$PKG/files/promo-backup.zip
-  sleep 25; adb shell am force-stop $PKG; sleep 2
+  sleep 45; adb shell am force-stop $PKG; sleep 2
+  adb shell run-as $PKG ls -la files/diary databases > "$OUT/restore_check.txt" 2>&1
   adb shell run-as $PKG rm -f files/promo-backup.zip
   SEED=""
   echo "running on the owner's data"
@@ -129,7 +130,7 @@ shot s13_drive_complete
 recf 14_share 6 &
 R=$!
 sleep 0.5; tap_text "Add carpooling share"; wf 1.8
-tap_text "Save  Rs"
+tap_text "Save  Rs" || tap_text "Save"
 wait $R
 shot s14_shared
 
@@ -137,7 +138,7 @@ shot s14_shared
 adb shell input tap $TAB_TRIPS; sleep 3
 tap_text "km/L"; sleep 5
 shot s15_trip_page
-tap_text "Open the full-screen map"; sleep 10
+scroll_tap "Open the full-screen map"; sleep 10
 recf 16_route_map 7 &
 R=$!
 sleep 1; adb shell input swipe 400 800 402 802 $((700 * SLOW))

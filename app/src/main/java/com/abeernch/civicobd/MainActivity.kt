@@ -138,8 +138,12 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch(Dispatchers.IO) { if (Car.repairReading(settings, store)) LiveBus.tripsChanged() }
 
         // Test build only: restores a backup from a file in the app's own folder, then restarts, as Settings does.
+        // It waits for the background service to come up first: stopping it before it has started crashes the app.
         intent.getStringExtra("restore_path")?.takeIf { BuildConfig.TEST_HOOKS }?.let { path ->
-            restoreBackup(Uri.fromFile(File(path)))
+            lifecycleScope.launch {
+                kotlinx.coroutines.delay(6000)
+                restoreBackup(Uri.fromFile(File(path)))
+            }
         }
         // Automated test hooks: "demo" starts the simulated car, "import_path" imports a CSV from a file path.
         // They exist only in the emulator test build, so no other app can trigger them on the phone.
