@@ -1,0 +1,91 @@
+# Films the app for the promotional video, on every push to the "promo" branch.
+# Publishes the recordings and stills as the "promo-footage" release.
+name: Promo footage
+
+on:
+  push:
+    branches: [promo]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  film:
+    runs-on: ubuntu-latest
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Demo route along real roads
+        # A drive through Islamabad from the public OSRM router, for the demo car's GPS. Without it the demo
+        # car keeps its grid of streets.
+        run: |
+          mkdir -p app/src/uitest/assets
+          curl -sf -m 30 "https://router.project-osrm.org/route/v1/driving/73.0377,33.7296;73.0560,33.7105;73.0835,33.7037;73.0975,33.7285?overview=full&geometries=geojson" -o route.json || true
+          python3 - <<'EOF'
+          import json, os
+          try:
+              pts = json.load(open("route.json"))["routes"][0]["geometry"]["coordinates"]
+              with open("app/src/uitest/assets/demo_route.txt", "w") as f:
+                  for lon, lat in pts:
+                      f.write(f"{lat:.6f},{lon:.6f}\n")
+              print("route points:", len(pts))
+          except Exception as e:
+              print("no route:", e)
+          EOF
+
+      - name: Owner's data, if given
+        # Kept on its own branch, never on main or promo.
+        run: |
+          if git fetch --depth=1 origin promo-data 2>/dev/null; then
+            git show FETCH_HEAD:backup.zip > promo-backup.zip && ls -la promo-backup.zip
+          else
+            echo "no promo-data branch: seeded month"
+          fi
+
+      - name: Build
+        run: gradle assembleUitest --no-daemon -q
+
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - name: Film on emulator
+        timeout-minutes: 38
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          ram-size: 4096M
+          heap-size: 576M
+          disk-size: 6000M
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: false
+          emulator-boot-timeout: 900
+          script: bash .github/promo-record.sh > promo-run.log 2>&1 ; cat promo-run.log
+
+      - name: Publish promo-footage release
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mkdir -p promo
+          cp promo-run.log promo/run_log.txt || true
+          (cd promo && zip -q clips.zip *.mp4 ; zip -q stills.zip *.png ; ls -la)
+          gh release delete promo-footage --yes --cleanup-tag || true
+          gh release create promo-footage $(find promo -maxdepth 1 -type f \( -name '*.zip' -o -name '*.txt' \) -size +0) \
+            --prerelease --title "Promo footage ${{ github.run_number }}" --notes "Filmed from ${{ github.sha }}."

@@ -137,6 +137,10 @@ class MainActivity : ComponentActivity() {
         // An odometer reading typed during a drive by an earlier version left that drive out of the odometer.
         lifecycleScope.launch(Dispatchers.IO) { if (Car.repairReading(settings, store)) LiveBus.tripsChanged() }
 
+        // Test build only: restores a backup from a file in the app's own folder, then restarts, as Settings does.
+        intent.getStringExtra("restore_path")?.takeIf { BuildConfig.TEST_HOOKS }?.let { path ->
+            restoreBackup(Uri.fromFile(File(path)))
+        }
         // Automated test hooks: "demo" starts the simulated car, "import_path" imports a CSV from a file path.
         // They exist only in the emulator test build, so no other app can trigger them on the phone.
         if (BuildConfig.TEST_HOOKS && intent.hasExtra("demo")) {
@@ -149,6 +153,11 @@ class MainActivity : ComponentActivity() {
             val now = System.currentTimeMillis()
             fuel.add(com.abeernch.civicobd.core.Fillup(timeMs = now - 2 * day, litres = 45.0, price = 378.0, full = true, odometer = null), settings)
             store.insert(TripRow(startMs = now - day, endMs = now - day + 7 * 3_600_000, distanceKm = 420.0, fuelL = 30.0, driveS = 7 * 3_600.0))
+        }
+        // Test build only: four weeks of commuting with a carpool, a full tank and an odometer reading, so Stats,
+        // Trips and the Car tab look as they do after a month of use (for filming the app).
+        if (BuildConfig.TEST_HOOKS && intent.getBooleanExtra("seed_month", false) && store.between(0, Long.MAX_VALUE).isEmpty()) {
+            seedMonth()
         }
         // Test build only: one diary entry with a photo of a receipt, for the walkthrough and the PDF.
         if (BuildConfig.TEST_HOOKS && intent.getBooleanExtra("seed_diary", false)) {
@@ -712,6 +721,44 @@ class MainActivity : ComponentActivity() {
             }
             shareFile(file, "application/pdf")
         }
+    }
+
+    /** Test build only: weekday commutes to work and back with three passengers, and a few weekend drives. */
+    private fun seedMonth() {
+        val day = 86_400_000L
+        val now = System.currentTimeMillis()
+        val cal = java.util.Calendar.getInstance()
+        val rnd = java.util.Random(7)
+        val price = settings.fuelPrice
+        fun drive(start: Long, km: Double, minutes: Double, economy: Double, passengers: Int, top: Double) {
+            val litres = km / economy
+            store.insert(
+                TripRow(
+                    startMs = start, endMs = start + (minutes * 60_000).toLong() + 120_000, distanceKm = km, fuelL = litres,
+                    cost = litres * price, driveS = minutes * 60 * 0.9, idleS = minutes * 60 * 0.1, maxSpeed = top,
+                    passengers = passengers, shared = passengers * 250.0,
+                )
+            )
+        }
+        for (d in 27 downTo 1) {
+            cal.timeInMillis = now - d * day
+            cal.set(java.util.Calendar.MINUTE, 0); cal.set(java.util.Calendar.SECOND, 0)
+            val dow = cal.get(java.util.Calendar.DAY_OF_WEEK)
+            if (dow == java.util.Calendar.SUNDAY) {
+                if (rnd.nextInt(2) == 0) { cal.set(java.util.Calendar.HOUR_OF_DAY, 17); drive(cal.timeInMillis, 12.0 + rnd.nextInt(30), 30.0 + rnd.nextInt(40), 12.0 + rnd.nextDouble() * 2, 0, 80.0 + rnd.nextInt(20)) }
+                continue
+            }
+            cal.set(java.util.Calendar.HOUR_OF_DAY, 7); cal.set(java.util.Calendar.MINUTE, 40 + rnd.nextInt(15))
+            drive(cal.timeInMillis, 27.5 + rnd.nextDouble() * 2, 38.0 + rnd.nextInt(12), 13.6 + rnd.nextDouble() * 1.8, 3, 92.0 + rnd.nextInt(18))
+            cal.set(java.util.Calendar.HOUR_OF_DAY, 16); cal.set(java.util.Calendar.MINUTE, 30 + rnd.nextInt(20))
+            drive(cal.timeInMillis, 28.0 + rnd.nextDouble() * 2.5, 45.0 + rnd.nextInt(20), 12.4 + rnd.nextDouble() * 1.6, 3, 88.0 + rnd.nextInt(18))
+        }
+        settings.carpoolPassengers = 3
+        settings.carpoolEach = 250.0
+        fuel.add(com.abeernch.civicobd.core.Fillup(timeMs = now - 4 * day + 3_600_000, litres = 38.0, price = price, full = true, odometer = null), settings)
+        settings.odometerKm = 199_420.0
+        settings.odometerAtMs = now - 28 * day
+        LiveBus.tripsChanged()
     }
 
     /** Test build only: a dated entry with parts, a linked job and a drawn receipt as its photo. */

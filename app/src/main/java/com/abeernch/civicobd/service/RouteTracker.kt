@@ -67,7 +67,50 @@ class RouteTracker(private val context: Context) {
     private var demoDistance = 0.0
     private var demoTotal = 0.0
 
+    // A real road route for the demo car, if the test build carries one (assets/demo_route.txt, "lat,lon" a line):
+    // driven out along it and back, so the route map shows streets rather than the grid below.
+    private val demoPath: List<DoubleArray>? by lazy {
+        runCatching {
+            context.assets.open("demo_route.txt").bufferedReader().readLines()
+                .mapNotNull { line -> line.split(',').takeIf { it.size == 2 }?.let { doubleArrayOf(it[0].trim().toDouble(), it[1].trim().toDouble()) } }
+                .takeIf { it.size >= 2 }
+        }.getOrNull()
+    }
+    private val demoPathKm: DoubleArray? by lazy {
+        demoPath?.let { pts ->
+            val acc = DoubleArray(pts.size)
+            for (i in 1 until pts.size) acc[i] = acc[i - 1] + metresBetween(pts[i - 1], pts[i])
+            acc
+        }
+    }
+
+    private fun metresBetween(a: DoubleArray, b: DoubleArray): Double {
+        val dLat = (b[0] - a[0]) * 111_320.0
+        val dLon = (b[1] - a[1]) * 111_320.0 * cos(Math.toRadians((a[0] + b[0]) / 2))
+        return kotlin.math.sqrt(dLat * dLat + dLon * dLon)
+    }
+
+    /** The point [along] metres down the path, going out and back. */
+    private fun onPath(pts: List<DoubleArray>, acc: DoubleArray, along: Double): DoubleArray {
+        val length = acc.last()
+        val lap = along % (2 * length)
+        val d = if (lap <= length) lap else 2 * length - lap
+        var i = 1
+        while (i < acc.size - 1 && acc[i] < d) i++
+        val seg = (acc[i] - acc[i - 1]).takeIf { it > 0 } ?: 1.0
+        val f = ((d - acc[i - 1]) / seg).coerceIn(0.0, 1.0)
+        return doubleArrayOf(pts[i - 1][0] + (pts[i][0] - pts[i - 1][0]) * f, pts[i - 1][1] + (pts[i][1] - pts[i - 1][1]) * f)
+    }
+
     fun demoStep(speedKmh: Double, dtS: Double) {
+        val pts = demoPath
+        val acc = demoPathKm
+        if (pts != null && acc != null) {
+            demoTotal += speedKmh / 3.6 * dtS
+            val at = onPath(pts, acc, demoTotal)
+            latest = Fix(at[0], at[1], speedKmh, 520 + 25 * sin(demoTotal / 900.0), 4.0)
+            return
+        }
         val metres = speedKmh / 3.6 * dtS
         demoDistance += metres
         // Turn 90 degrees every 600 m, with a gentle curve on every other leg.
