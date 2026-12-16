@@ -85,7 +85,7 @@ jobs:
         run: |
           mkdir -p promo
           cp promo-run.log promo/run_log.txt || true
-          (cd promo && zip -q clips.zip *.mp4 ; zip -q stills.zip *.png ; ls -la)
+          (cd promo && zip -q clips.zip *.mp4 ; zip -q stills.zip *.png *.pdf ; ls -la)
           gh release delete promo-footage --yes --cleanup-tag || true
           gh release create promo-footage $(find promo -maxdepth 1 -type f \( -name '*.zip' -o -name '*.txt' \) -size +0) \
             --prerelease --title "Promo footage ${{ github.run_number }}" --notes "Filmed from ${{ github.sha }}."

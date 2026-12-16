@@ -2,7 +2,7 @@
 shot() { adb exec-out screencap > "$OUT/.raw_$1" && python3 .github/raw2png.py "$OUT/.raw_$1" "$OUT/$1.png"; rm -f "$OUT/.raw_$1"; echo "shot $1"; }
 # Records the screen for $2 seconds into $OUT/$1.mp4 (720 x 1600, enough for the phone in a 1080 x 1920 video).
 rec() {
-  adb shell screenrecord --size 720x1600 --bit-rate 12000000 --time-limit "$2" "/sdcard/$1.mp4"
+  adb shell screenrecord --size 720x1600 --bit-rate 8000000 --time-limit "$2" "/sdcard/$1.mp4"
   adb pull "/sdcard/$1.mp4" "$OUT/$1.mp4" >/dev/null 2>&1 && echo "rec $1 ($2 s)" || echo "REC FAILED: $1"
   adb shell rm -f "/sdcard/$1.mp4"
 }
