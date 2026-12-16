@@ -135,6 +135,7 @@ wait $R
 shot s14_shared
 
 # 8. The drive on the map: the trip page, the full-screen map, the marker dragged along the route.
+[ -n "$(pos_text "Cancel")" ] && tap_text "Cancel"; sleep 2
 adb shell input tap $TAB_TRIPS; sleep 3
 tap_text "km/L"; sleep 5
 shot s15_trip_page
