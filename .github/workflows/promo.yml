@@ -76,7 +76,7 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
           disable-animations: false
           emulator-boot-timeout: 900
-          script: bash .github/promo-record.sh > promo-run.log 2>&1 ; cat promo-run.log
+          script: bash .github/promo-record-2.sh > promo-run.log 2>&1 ; cat promo-run.log
 
       - name: Publish promo-footage release
         if: always()
