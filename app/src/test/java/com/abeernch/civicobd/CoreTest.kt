@@ -931,4 +931,17 @@ class CoreTest {
         assertEquals(40.0, r.before.km, 1e-9)
         assertEquals(0.5, r.change(r.now.km, r.before.km)!!, 1e-9)
     }
+
+    @Test
+    fun anOwnerKeyFileFromOutsideTheAppLoads() {
+        val L = com.abeernch.civicobd.core.License
+        // A throwaway key made the way the owner's was (PKCS#8, base64), not the owner's own.
+        val priv = L.privateKey("MIGHAgEAMBMGByqGSM49AgEGCCqGSM49AwEHBG0wawIBAQQgQlaxujyi90i/ACNeg5CnNdpeFZQE5OehL9L2fmVVA/OhRANCAAR25dwtvLt/rfBR/h2BgQVFdgB3Ccan8ctC69vRvEb81HLOk85vwd/i6bO5t55AmWHclfaGCo90jqxWODOf19J7")
+        val pub = L.publicKey("MFkwEwYHKoZIzj0CAQYIKoZIzj0DAQcDQgAEduXcLby7f63wUf4dgYEFRXYAdwnGp/HLQuvb0bxG/NRyzpPOb8Hf4umzubeeQJlh3JX2hgqPdI6sVjgzn9fSew==")
+        assertTrue(L.isOwnerKey(priv, pub))
+        assertTrue(!L.isOwnerKey(priv))
+        // A code it made outside the app, and one the app makes with it, both unlock the same phone.
+        assertTrue(L.verify("0123 4567 89AB CDEF", "M5PZX-NURWC-QDQJL-ZDXT9-RBGKF-RACQH-N3HLP-68AF3-Z35L4-UWJ2H-PRH7L-A3VHT-QMZXT-Q23WP-9DL2S-23EC3-UZBQU-32JVD-PM5E9-JQPUY-LWS", pub))
+        assertTrue(L.verify("0123456789ABCDEF", L.codeFor(priv, "0123456789abcdef"), pub))
+    }
 }

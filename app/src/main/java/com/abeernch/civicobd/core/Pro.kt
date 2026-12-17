@@ -37,8 +37,16 @@ object Pro {
 
     /** This phone's ID for codes: Android's ID for this app on this phone, which survives reinstalls. */
     @SuppressLint("HardwareIds")
-    fun phoneId(context: Context): String =
-        License.normalId(Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID) ?: "0")
+    fun phoneId(context: Context): String {
+        // Test builds only: a fixed ID, so the walkthrough can enter a code made for it in advance.
+        if (com.abeernch.civicobd.BuildConfig.TEST_HOOKS) prefs(context).getString("test_phone_id", null)?.let { return License.normalId(it) }
+        return License.normalId(Settings.Secure.getString(context.contentResolver, Settings.Secure.ANDROID_ID) ?: "0")
+    }
+
+    /** Test builds only: fixes the phone ID. */
+    fun testPhoneId(context: Context, id: String) {
+        if (com.abeernch.civicobd.BuildConfig.TEST_HOOKS) prefs(context).edit().putString("test_phone_id", id).commit()
+    }
 
     /** Works out the current state. The trial clock starts the first time the app runs. */
     fun refresh(context: Context, now: Long = System.currentTimeMillis()) {

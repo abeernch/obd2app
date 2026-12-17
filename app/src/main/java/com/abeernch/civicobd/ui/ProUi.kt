@@ -40,6 +40,8 @@ import com.abeernch.civicobd.core.Pro
 object ProNav {
     var prompt by mutableStateOf<String?>(null)
     var openPro: () -> Unit = {}
+    /** Settings → Pro opens expanded when reached from a prompt. */
+    var expand by mutableStateOf(false)
 
     /** For a Pro feature a free user tapped: says so, and offers the Pro page. */
     fun ask(feature: String) { prompt = feature }
@@ -122,7 +124,7 @@ fun ProPrompt() {
             Spacer(Modifier.height(10.dp))
             PRO_LIST.forEach { Text("·  $it", style = Type.body.copy(fontSize = Type.sz(15f)), modifier = Modifier.padding(vertical = 3.dp)) }
             Spacer(Modifier.height(18.dp))
-            OutlineButton("Get Pro", color = Palette.Accent) { ProNav.prompt = null; ProNav.openPro() }
+            OutlineButton("Get Pro", color = Palette.Accent) { ProNav.prompt = null; ProNav.expand = true; ProNav.openPro() }
             Spacer(Modifier.height(8.dp))
             OutlineButton("Not now", color = Palette.Label) { ProNav.prompt = null }
         }
@@ -147,7 +149,20 @@ fun ProSection(onImportOwnerKey: () -> Unit) {
             Pro.Why.Trial -> "Pro trial: ${Pro.trialDaysLeft} day${if (Pro.trialDaysLeft == 1) "" else "s"} left" to Palette.Caution
             Pro.Why.None -> "Free" to Palette.Value
         }
-        Text(state, style = Type.title.copy(fontSize = Type.sz(22f), color = color))
+        // One line until opened, so Settings stays short.
+        Row(
+            Modifier.fillMaxWidth().pressable { ProNav.expand = !ProNav.expand }.padding(vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(state, style = Type.title.copy(fontSize = Type.sz(22f), color = color), modifier = Modifier.weight(1f))
+            val action = when {
+                Pro.owner -> "Make a code"
+                Pro.why == Pro.Why.Code -> ""
+                else -> "Unlock Pro"
+            }
+            if (action.isNotEmpty()) Text(if (ProNav.expand) "Close" else action, style = Type.body.copy(color = Palette.Accent))
+        }
+        if (!ProNav.expand) return@Section
         if (!Pro.owner && Pro.why != Pro.Why.Code) {
             Spacer(Modifier.height(10.dp))
             Text("Pro adds:", style = Type.label)

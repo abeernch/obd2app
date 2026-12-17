@@ -132,6 +132,7 @@ class MainActivity : ComponentActivity() {
         settings = AppSettings(this)
         com.abeernch.civicobd.core.Pro.refresh(this)
         // Test build only: start free (trial over), in the trial, or as Pro.
+        intent.getStringExtra("phone_id")?.takeIf { BuildConfig.TEST_HOOKS }?.let { com.abeernch.civicobd.core.Pro.testPhoneId(this, it) }
         intent.getStringExtra("pro_state")?.takeIf { BuildConfig.TEST_HOOKS }?.let { com.abeernch.civicobd.core.Pro.force(this, it) }
         com.abeernch.civicobd.ui.ProNav.openPro = { jump = Tab.Settings to ++jumpCount }
         stoppedAtMs = savedInstanceState?.getLong("stoppedAtMs") ?: 0L
