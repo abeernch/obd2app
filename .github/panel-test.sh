@@ -13,7 +13,7 @@ mem() {  # Records the app's memory use and whether it is still running.
 swipe_up() { adb shell input swipe $((PW/2)) $((PH*3/4)) $((PW/2)) $((PH/4)) 300; sleep 1.2; }
 
 # The panel's screen: landscape as its natural way up, rotation locked.
-adb shell wm size ${PW}x${PH}; adb shell wm density $PD
+adb shell wm density $PD
 adb shell settings put system accelerometer_rotation 0; adb shell settings put system user_rotation 0
 sleep 3
 { echo "device: $(adb shell getprop ro.build.version.release | tr -d '\r') API $(adb shell getprop ro.build.version.sdk | tr -d '\r')";
@@ -63,5 +63,6 @@ mem "after the drive ended"
 
 # Trouble in the log: crashes, freezes, the system killing the app for memory.
 adb logcat -d | grep -iE "FATAL EXCEPTION|ANR in|OutOfMemory|lowmemorykiller.*civicobd|Kill.*civicobd|has died" > "$OUT/${NAME}_trouble.txt" || true
+[ -s "$OUT/${NAME}_trouble.txt" ] || echo "none" > "$OUT/${NAME}_trouble.txt"
 echo "trouble lines: $(wc -l < "$OUT/${NAME}_trouble.txt")"
 echo done

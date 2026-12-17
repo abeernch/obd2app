@@ -38,6 +38,7 @@ jobs:
           - name: p1gb
             api: 28
             ram: 1024M
+            mb: 1024
             heap: 128M
             w: 1024
             h: 600
@@ -46,6 +47,7 @@ jobs:
           - name: p2gb
             api: 29
             ram: 2048M
+            mb: 2048
             heap: 192M
             w: 1280
             h: 720
@@ -71,7 +73,7 @@ jobs:
           ram-size: ${{ matrix.ram }}
           heap-size: ${{ matrix.heap }}
           disk-size: 4000M
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim -skin ${{ matrix.w }}x${{ matrix.h }} -memory ${{ matrix.mb }}
           disable-animations: false
           emulator-boot-timeout: 900
           script: bash .github/panel-test.sh ${{ matrix.name }} ${{ matrix.w }} ${{ matrix.h }} ${{ matrix.d }} > ${{ matrix.name }}_run.log 2>&1 ; cat ${{ matrix.name }}_run.log
