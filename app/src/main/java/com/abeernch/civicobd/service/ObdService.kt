@@ -79,6 +79,8 @@ class ObdService : Service() {
         recordings = com.abeernch.civicobd.core.Recordings(store)
         events = Events(store)
         route = RouteTracker(this)
+        // Last month's fuel report, once the month has turned.
+        Thread { runCatching { com.abeernch.civicobd.service.Alerts.monthReport(this, store) } }.start()
         metrics = MetricEngine(settings.gearRatios.split(",").mapNotNull { it.toDoubleOrNull() }.takeIf { it.size == 5 })
         createChannel()
         Alerts.createChannels(this)

@@ -62,6 +62,17 @@ internal fun ShareLine(
     inline: Boolean = true,
     onSave: (Double, Int) -> Unit,
 ) {
+    // Carpooling is Pro: free users see the line, with the tag, and the prompt on tapping it.
+    if (!com.abeernch.civicobd.core.Pro.active) {
+        Row(
+            modifier.fillMaxWidth().pressable { ProNav.ask("Carpooling share") }.padding(vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text("Carpooling share", style = quiet ?: Type.label, modifier = Modifier.weight(1f))
+            ProTag()
+        }
+        return
+    }
     var editing by remember(trip.id) { mutableStateOf(false) }
     if (!inline && editing) {
         androidx.compose.ui.window.Dialog(onDismissRequest = { editing = false }) {

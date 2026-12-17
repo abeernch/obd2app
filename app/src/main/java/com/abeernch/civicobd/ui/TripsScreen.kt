@@ -166,7 +166,10 @@ fun TripsScreen(
                 Box(
                     Modifier.size(40.dp).clip(RoundedCornerShape(20.dp))
                         .semantics { contentDescription = "Add a drive" }
-                        .pressable { formFor = null; formOpen = true },
+                        .pressable {
+                            if (com.abeernch.civicobd.core.Pro.active) { formFor = null; formOpen = true }
+                            else ProNav.ask("Add a drive by hand")
+                        },
                     contentAlignment = Alignment.Center,
                 ) { IconPlus(Palette.Accent, 22.dp) }
             }
@@ -174,21 +177,32 @@ fun TripsScreen(
                 Text(
                     if (picking) "Cancel" else "Select",
                     style = Type.body.copy(color = Palette.Accent),
-                    modifier = Modifier.pressable { if (picking) stopPicking() else picking = true }.padding(8.dp),
+                    modifier = Modifier.pressable {
+                        if (picking) stopPicking()
+                        else if (com.abeernch.civicobd.core.Pro.active) picking = true
+                        else ProNav.ask("Merge drives")
+                    }.padding(8.dp),
                 )
             }
         }
         if (view == 0) {
+            // Free users see the last 30 days of drives; every drive is kept, and all of them show with Pro.
+            val pro = com.abeernch.civicobd.core.Pro.active
+            val cutoff = System.currentTimeMillis() - com.abeernch.civicobd.core.Pro.FREE_HISTORY_DAYS * 86_400_000L
+            val shown = if (pro) trips else trips.filter { it.startMs >= cutoff || it.id == activeTripId }
             Box(Modifier.weight(1f)) {
                 DriveList(
-                    trips, recs, picking, picked, activeTripId,
+                    shown, recs, picking, picked, activeTripId, hidden = trips.size - shown.size,
                     onOpen = { t ->
                         if (picking) {
                             if (t.id != activeTripId && !t.manual) picked = if (t.id in picked) picked - t.id else picked + t.id
                         } else open = t
                     },
                     // Only recorded drives can be joined: not the one still being recorded, nor one added by hand.
-                    onLongPress = { t -> if (t.id != activeTripId && !t.manual) { picking = true; picked = picked + t.id } },
+                    onLongPress = { t ->
+                        if (!pro) ProNav.ask("Merge drives")
+                        else if (t.id != activeTripId && !t.manual) { picking = true; picked = picked + t.id }
+                    },
                 )
             }
             if (picking) {
@@ -208,8 +222,12 @@ fun TripsScreen(
                     }
                 }
             }
-        } else {
+        } else if (com.abeernch.civicobd.core.Pro.active) {
             RoutesView(trips, recs, recordings, settings, onOpen = { open = it }, onAllDrivesMap = { heatOpen = true })
+        } else {
+            Box(Modifier.padding(horizontal = 20.dp, vertical = 10.dp)) {
+                ProLocked("Routes", "Your repeat drives grouped by route: the quickest, the most economical, and a fuel map of every road you drive.")
+            }
         }
     }
 }
@@ -223,6 +241,7 @@ private fun DriveList(
     picking: Boolean,
     picked: Set<Long>,
     activeTripId: Long,
+    hidden: Int = 0,
     onOpen: (TripRow) -> Unit,
     onLongPress: (TripRow) -> Unit,
 ) {
@@ -231,9 +250,9 @@ private fun DriveList(
         contentPadding = PaddingValues(horizontal = 20.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        if (trips.isEmpty()) {
+        if (trips.isEmpty() && hidden == 0) {
             item { Text("No drives yet. They are recorded automatically once the car connects.", style = Type.label) }
-        } else if (!picking && trips.count { !it.manual } >= 2) {
+        } else if (!picking && com.abeernch.civicobd.core.Pro.active && trips.count { !it.manual } >= 2) {
             item { Text("Hold a drive to select drives to merge.", style = Type.label.copy(fontSize = Type.sz(13f))) }
         }
         items(trips, key = { it.id }) { t ->
@@ -250,6 +269,14 @@ private fun DriveList(
                 onClick = { onOpen(t) },
                 onLongClick = { onLongPress(t) },
             )
+        }
+        if (hidden > 0) {
+            item {
+                ProLocked(
+                    "$hidden older drive${if (hidden == 1) "" else "s"}",
+                    "Free shows the last ${com.abeernch.civicobd.core.Pro.FREE_HISTORY_DAYS} days. Every drive is kept, and Pro shows them all.",
+                )
+            }
         }
     }
 }

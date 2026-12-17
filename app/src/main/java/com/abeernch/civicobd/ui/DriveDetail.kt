@@ -135,7 +135,10 @@ internal fun DriveDetail(
         TopBar(rec, onBack, onExport, onDelete, onFullMap = if ((points?.size ?: 0) >= 2) onFullMap else null, onEdit = onEdit)
         Headline(trip, summary, route)
         DetailsCard(trip, summary, route, settings, onShare)
-        if (rec != null) MapChartCard(rec, recordings, settings, points, channels, onFullMap)
+        if (rec != null) {
+            if (com.abeernch.civicobd.core.Pro.active) MapChartCard(rec, recordings, settings, points, channels, onFullMap)
+            else ProLocked("Route map and chart", "See where you drove, coloured by speed or economy, and chart speed, RPM and throttle across the drive.")
+        }
         engine?.takeIf { it.avgRpm != null || it.coolantMax != null || it.idleFuelL != null }?.let { EngineCard(it) }
         when {
             trip.manual -> Text(
@@ -180,10 +183,14 @@ private fun TopBar(
                 val item: @Composable (String, Color, () -> Unit) -> Unit = { text, color, action ->
                     DropdownMenuItem(text = { Text(text, style = Type.body.copy(color = color)) }, onClick = action)
                 }
-                onEdit?.let { edit -> item("Correct this drive", Palette.Value) { menu = false; edit() } }
-                onFullMap?.let { open -> item("Full-screen route map", Palette.Value) { menu = false; open() } }
+                // Correcting, the full-screen map and exports are Pro; deleting stays free.
+                val pro = com.abeernch.civicobd.core.Pro.active
+                val tag = if (pro) "" else "  ·  Pro"
+                fun gated(name: String, action: () -> Unit) { menu = false; if (pro) action() else ProNav.ask(name) }
+                onEdit?.let { edit -> item("Correct this drive$tag", Palette.Value) { gated("Correct a drive", edit) } }
+                onFullMap?.let { open -> item("Full-screen route map$tag", Palette.Value) { gated("Full-screen route map", open) } }
                 if (rec != null) {
-                    ExportKind.entries.forEach { kind -> item("Export: ${kind.label}", Palette.Value) { menu = false; onExport(rec, kind) } }
+                    ExportKind.entries.forEach { kind -> item("Export: ${kind.label}$tag", Palette.Value) { gated("Exports") { onExport(rec, kind) } } }
                 }
                 item(if (confirm) "Tap again to delete this drive" else "Delete this drive", if (confirm) Palette.Warning else Palette.Label) {
                     if (confirm) { menu = false; onDelete() } else confirm = true

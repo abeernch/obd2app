@@ -72,6 +72,10 @@ fun StatsScreen(
     header: @Composable () -> Unit = {},
 ) {
     var period by remember { mutableStateOf(Period.Week) }
+    // Free: today, yesterday, this week and 7 days, within the last 30 days. Every other period is Pro.
+    val pro = com.abeernch.civicobd.core.Pro.active
+    val proOnly = setOf(Period.Tank, Period.Month, Period.Days30, Period.Days90, Period.Year, Period.All)
+    LaunchedEffect(pro) { if (!pro && period in proOnly) period = Period.Week }
     var offset by remember { mutableStateOf(0) }       // 0 = the current week, month..., -1 the one before
     var metric by remember { mutableStateOf(Metric.Distance) }
     var trips by remember { mutableStateOf(emptyList<TripRow>()) }
@@ -111,11 +115,17 @@ fun StatsScreen(
         item {
             Column(Modifier.padding(horizontal = 20.dp)) {
                 // The period picker is the section's title: "This week" with a menu of the others.
-                Dropdown(Period.entries.toList(), period, { it.label }, Type.title.copy(fontSize = Type.sz(24f))) {
-                    period = it; offset = 0
+                Dropdown(
+                    Period.entries.toList(), period,
+                    { if (!pro && it in proOnly) "${it.label}  ·  Pro" else it.label },
+                    Type.title.copy(fontSize = Type.sz(24f)),
+                ) {
+                    if (!pro && it in proOnly) ProNav.ask("Stats for ${it.label.lowercase()}")
+                    else { period = it; offset = 0 }
                 }
                 // The exact dates, with arrows to step to the previous or next week, month, year or tank.
-                StepRow(window.title, canBack = window.canBack, canForward = window.canStep && offset < 0,
+                val freeFloor = System.currentTimeMillis() - com.abeernch.civicobd.core.Pro.FREE_HISTORY_DAYS * 86_400_000L
+                StepRow(window.title, canBack = window.canBack && (pro || window.startMs > freeFloor), canForward = window.canStep && offset < 0,
                     onBack = { offset-- }, onForward = { offset++ })
                 Box(Modifier.fillMaxWidth().height(1.dp).background(Palette.Hairline))
                 Spacer(Modifier.height(4.dp))
@@ -174,7 +184,9 @@ fun StatsScreen(
         } else if (trips.isNotEmpty()) {
             item {
                 Column(Modifier.padding(horizontal = 20.dp)) {
-                    OutlineButton("Export these ${trips.size} drives as CSV") { onExportTrips(trips) }
+                    OutlineButton("Export these ${trips.size} drives as CSV" + if (pro) "" else "  ·  Pro") {
+                        if (pro) onExportTrips(trips) else ProNav.ask("Exports")
+                    }
                 }
             }
         } else {

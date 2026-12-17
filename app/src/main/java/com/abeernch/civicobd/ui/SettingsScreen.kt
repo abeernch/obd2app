@@ -75,12 +75,18 @@ fun SettingsScreen(
                     it.mode == Appearance.mode(settings) && it.size == Appearance.size(settings) &&
                         it.accent == Appearance.accent(settings) && it.face == Appearance.face(settings)
                 }
-                Chips<Preset?>(Preset.entries.toList(), current, { it?.label ?: "" }, inset = 0.dp) { p ->
-                    if (p != null) { Appearance.applyPreset(settings, p); changed() }
+                // Night is free; the other looks, and choosing mode, accent and typeface, are Pro.
+                val pro = com.abeernch.civicobd.core.Pro.active
+                val shownPreset = if (pro) current else Preset.Night
+                Chips<Preset?>(Preset.entries.toList(), shownPreset, { if (!pro && it != Preset.Night) "${it?.label}  ·  Pro" else it?.label ?: "" }, inset = 0.dp) { p ->
+                    if (p == null) Unit
+                    else if (!pro && p != Preset.Night) ProNav.ask("${p.label} look")
+                    else { Appearance.applyPreset(settings, p); changed() }
                 }
-                OptionRow("Mode") {
+                fun proOnly(name: String, set: () -> Unit) { if (pro) { set(); changed() } else ProNav.ask(name) }
+                OptionRow("Mode", pro) {
                     Chips(Mode.entries.toList(), Appearance.mode(settings), { it.label }, inset = 0.dp) {
-                        settings.mode = it.name; changed()
+                        proOnly("Light and auto mode") { settings.mode = it.name }
                     }
                 }
                 OptionRow("Text size") {
@@ -88,14 +94,14 @@ fun SettingsScreen(
                         settings.textSize = it.name; changed()
                     }
                 }
-                OptionRow("Accent") {
+                OptionRow("Accent", pro) {
                     Chips(Accent.entries.toList(), Appearance.accent(settings), { it.label }, inset = 0.dp) {
-                        settings.accent = it.name; changed()
+                        proOnly("Accent colours") { settings.accent = it.name }
                     }
                 }
-                OptionRow("Typeface") {
+                OptionRow("Typeface", pro) {
                     Chips(Face.entries.toList(), Appearance.face(settings), { it.label }, inset = 0.dp) {
-                        settings.face = it.name; changed()
+                        proOnly("Typefaces") { settings.face = it.name }
                     }
                 }
             }
@@ -178,7 +184,7 @@ fun SettingsScreen(
             }
             Spacer(Modifier.height(14.dp))
             var floating by remember { mutableStateOf(settings.floatingWindow) }
-            Text("Small floating window of key numbers when you switch to another app, like Google Maps, during a trip", style = Type.label)
+            ProLabel("Small floating window of key numbers when you switch to another app, like Google Maps, during a trip")
             Spacer(Modifier.height(8.dp))
             Chips(listOf(true, false), floating, { if (it) "On" else "Off" }, inset = 0.dp) {
                 floating = it; settings.floatingWindow = it; onFloatingChanged()
@@ -301,9 +307,9 @@ fun NumberField(name: String, value: String, unit: String, onChange: (String) ->
 }
 
 @Composable
-private fun OptionRow(name: String, content: @Composable () -> Unit) {
+private fun OptionRow(name: String, free: Boolean = true, content: @Composable () -> Unit) {
     Column(Modifier.fillMaxWidth().padding(top = 14.dp)) {
-        Text(name, style = Type.label)
+        if (free) Text(name, style = Type.label) else ProLabel(name)
         Spacer(Modifier.height(8.dp))
         content()
     }

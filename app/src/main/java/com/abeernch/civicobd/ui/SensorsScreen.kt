@@ -35,6 +35,19 @@ internal fun LiveData(live: LiveState, today: Summary, week: Summary, total: Sum
     val d = live.derived
     val trip = live.trip
     val price = live.fuelPrice
+    // Free: four readings. Every other reading is Pro.
+    if (!com.abeernch.civicobd.core.Pro.active) {
+        Column(verticalArrangement = Arrangement.spacedBy(16.dp)) {
+            Section("Engine") {
+                ReadingRow("Engine speed", fmt(v[0x0C], 0), "rpm")
+                ReadingRow("Vehicle speed", fmt(v[0x0D], 0), "km/h")
+                ReadingRow("Coolant temperature", fmt(v[0x05], 0), "°C")
+                ReadingRow("Battery voltage", fmt(live.voltage), "V")
+            }
+            ProLocked("Every reading", "Fuel rate and averages, engine load, throttle, manifold pressure, timing, intake air, acceleration, power and more.")
+        }
+        return
+    }
     Column(verticalArrangement = Arrangement.spacedBy(24.dp)) {
         Section("Fuel") {
             ReadingRow("Instant economy", if (d.fuelCut) "fuel cut" else fmt(d.instantKmL), "km/L")
@@ -130,7 +143,16 @@ internal fun FaultCodes(connected: Boolean) {
         }
         diag.stored.forEach { CodeRow(it, Palette.Warning, "stored", diag.demo) }
         diag.pending.forEach { CodeRow(it, Palette.Caution, "pending", diag.demo) }
-        if (diag.freezeFrame.isNotEmpty()) {
+        if (diag.freezeFrame.isNotEmpty() && !com.abeernch.civicobd.core.Pro.active) {
+            Spacer(Modifier.height(8.dp))
+            Row(
+                Modifier.fillMaxWidth().pressable { ProNav.ask("Freeze frame") }.padding(vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("Freeze frame" + (diag.freezeCode?.let { ", saved with $it" } ?: ""), style = Type.section, modifier = Modifier.weight(1f))
+                ProTag()
+            }
+        } else if (diag.freezeFrame.isNotEmpty()) {
             Spacer(Modifier.height(8.dp))
             Text("Freeze frame" + (diag.freezeCode?.let { ", saved with $it" } ?: ""), style = Type.section)
             val f = diag.freezeFrame

@@ -267,7 +267,8 @@ private fun clusterState(live: LiveState, tank: Tank?, settings: AppSettings): C
     val d = live.derived
     val connected = live.link == Link.Live
     val running = connected && (live.values[0x0C] ?: 0.0) > 0
-    val fraction = tank?.leftL?.let { (it / settings.tankL).coerceIn(0.0, 1.0) }
+    // The fuel level and range come from fill-ups, which are Pro.
+    val fraction = if (!com.abeernch.civicobd.core.Pro.active) null else tank?.leftL?.let { (it / settings.tankL).coerceIn(0.0, 1.0) }
     return ClusterState(
         speed = if (connected) live.values[0x0D] ?: 0.0 else 0.0,
         live = running,
@@ -282,7 +283,7 @@ private fun clusterState(live: LiveState, tank: Tank?, settings: AppSettings): C
             else -> null
         },
         fuelFraction = fraction,
-        rangeKm = tank?.rangeKm,
+        rangeKm = if (com.abeernch.civicobd.core.Pro.active) tank?.rangeKm else null,
         label = centreLabel(live),
     )
 }
@@ -344,7 +345,7 @@ private fun ControlTiles(
         else -> "On" to Led.On
     }
     Row(modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        SlantTile(LuxIcon.Hud, "HUD", "Open", Led.Off, Modifier.weight(1f), description = "Open the head-up display", onClick = onHud)
+        SlantTile(LuxIcon.Hud, "HUD", if (com.abeernch.civicobd.core.Pro.active) "Open" else "Pro", Led.Off, Modifier.weight(1f), description = "Open the head-up display", onClick = onHud)
         SlantTile(LuxIcon.Bluetooth, "BLUETOOTH", bt, btLed, Modifier.weight(1f), description = "Bluetooth: $bt") {
             com.abeernch.civicobd.service.ObdService.wake(context)
         }

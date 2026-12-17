@@ -902,4 +902,33 @@ class CoreTest {
         val bytes = ByteArray(64) { (it * 37 + 11).toByte() }
         assertTrue(bytes.contentEquals(L.decode(L.encode(bytes))))
     }
+
+    @Test
+    fun monthReportComparesWithTheMonthBefore() {
+        val R = com.abeernch.civicobd.core.MonthReports
+        val now = Calendar.getInstance().apply { set(2026, Calendar.DECEMBER, 17, 9, 0, 0) }.timeInMillis
+        val (start, end) = R.bounds(now, 1)
+        assertEquals("2026-11", R.key(start))
+        assertEquals("2026-12", R.key(end))
+        val (prevStart, _) = R.bounds(now, 2)
+        fun trip(at: Long, km: Double, l: Double, shared: Double = 0.0, manual: Boolean = false) =
+            com.abeernch.civicobd.core.TripRow(startMs = at, endMs = at + 3_600_000, distanceKm = km, fuelL = l, cost = l * 300, shared = shared, manual = manual)
+        val day = 86_400_000L
+        val trips = listOf(
+            trip(start + day, 30.0, 2.0, shared = 300.0),     // 15 km/L
+            trip(start + 2 * day, 20.0, 2.0),                 // 10 km/L
+            trip(start + 3 * day, 10.0, 0.5, manual = true),  // by hand: out of economy and the ranking
+            trip(prevStart + day, 40.0, 4.0),                 // the month before
+            trip(end + day, 99.0, 9.0),                       // the month after: left out
+        )
+        val r = R.of(start, end, trips, emptyList())
+        assertEquals(3, r.now.drives)
+        assertEquals(60.0, r.now.km, 1e-9)
+        assertEquals(12.5, r.now.kmPerL!!, 1e-9)             // 50 km on 4 L, the hand-added drive left out
+        assertEquals(1350.0 - 300.0, r.now.net, 1e-9)
+        assertEquals(15.0, r.best!!.distanceKm / r.best!!.fuelL, 1e-9)
+        assertEquals(10.0, r.worst!!.distanceKm / r.worst!!.fuelL, 1e-9)
+        assertEquals(40.0, r.before.km, 1e-9)
+        assertEquals(0.5, r.change(r.now.km, r.before.km)!!, 1e-9)
+    }
 }

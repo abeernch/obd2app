@@ -214,10 +214,12 @@ fun DriveCluster(state: ClusterState, modifier: Modifier = Modifier, wake: Float
         text(measurer, state.label, g.p(CX, CY + 116f), lux(g.sp(9f), FontWeight.Normal, Lux.Dim, g.sp(2.2f)), baseline = true, alpha = instAlpha)
 
         // ---- side labels: fuel left, gear or shift right
-        val fuelText = if (known) "${(fuel * 100).roundToInt()}%" else "–%"
-        text(measurer, fuelText, g.p(64f, 390f), lux(g.sp(13f), FontWeight.Normal, if (low) red else if (known) accentSoft else Lux.Faint), baseline = true)
+        // Free users see PRO where the fuel level would be: it comes from fill-ups, which are Pro.
+        val pro = com.abeernch.civicobd.core.Pro.active
+        val fuelText = if (known) "${(fuel * 100).roundToInt()}%" else if (pro) "–%" else "PRO"
+        text(measurer, fuelText, g.p(64f, 390f), lux(g.sp(13f), FontWeight.Normal, if (low) red else if (known) accentSoft else if (pro) Lux.Faint else accent), baseline = true)
         text(
-            measurer, state.rangeKm?.let { "${it.roundToInt()} km" } ?: if (known) "" else "log a fill",
+            measurer, state.rangeKm?.let { "${it.roundToInt()} km" } ?: if (known || !pro) "" else "log a fill",
             g.p(64f, 404f), lux(g.sp(9.5f), FontWeight.Normal, Lux.Dim, g.sp(0.6f)), baseline = true,
         )
         val (shiftText, shiftCol) = when (state.shift) {

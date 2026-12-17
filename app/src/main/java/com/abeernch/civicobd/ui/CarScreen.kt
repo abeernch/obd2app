@@ -107,7 +107,11 @@ fun CarScreen(
 
         diary?.let { d ->
             Box(Modifier.padding(horizontal = 20.dp)) {
-                DiaryCard(entries, d, onOpen = { page = "diary" }, onNew = { page = "diaryNew" })
+                DiaryCard(entries, d, onOpen = { page = "diary" }, onNew = {
+                    if (!com.abeernch.civicobd.core.Pro.active && entries.size >= com.abeernch.civicobd.core.Pro.FREE_DIARY_ENTRIES)
+                        ProNav.ask("More than ${com.abeernch.civicobd.core.Pro.FREE_DIARY_ENTRIES} diary entries")
+                    else page = "diaryNew"
+                })
             }
         }
 
@@ -140,17 +144,24 @@ fun CarScreen(
                     }
                     }
                 }
+                // The full list is Pro; free users keep the jobs coming up.
+                val pro = com.abeernch.civicobd.core.Pro.active
                 Row(
-                    Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).pressable { page = "service" }.padding(vertical = 12.dp),
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp))
+                        .pressable { if (pro) page = "service" else ProNav.ask("All ${rows.size} service jobs") }
+                        .padding(vertical = 12.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Text("All ${rows.size} service jobs", style = Type.body.copy(color = Palette.Accent), modifier = Modifier.weight(1f))
-                    IconChevron(Palette.Accent, left = false, size = 18.dp)
+                    if (pro) IconChevron(Palette.Accent, left = false, size = 18.dp) else ProTag()
                 }
             }
         }
 
-        TankCard(tank, onOpenFuel)
+        if (com.abeernch.civicobd.core.Pro.active) TankCard(tank, onOpenFuel)
+        else Box(Modifier.padding(horizontal = 20.dp)) {
+            ProLocked("Fuel tank", "Log fill-ups to see fuel left, range and km/L since the last fill. The app calibrates its fuel count at every full tank.")
+        }
 
         Column(Modifier.padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(24.dp)) {
             FaultCodes(live.link == Link.Live)

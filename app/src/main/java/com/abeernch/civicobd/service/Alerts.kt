@@ -30,6 +30,8 @@ object Alerts {
     /** Extras read by MainActivity to open the right place. */
     const val EXTRA_TAB = "open_tab"
     const val EXTRA_TRIP = "open_trip"
+    const val EXTRA_REPORT = "open_report"
+    private const val ID_REPORT = 40
 
     fun createChannels(context: Context) {
         val nm = context.getSystemService(NotificationManager::class.java) ?: return
@@ -45,6 +47,36 @@ object Alerts {
         return PendingIntent.getActivity(context, request, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
     }
 
+    /**
+     * Once a month, the first time the app or service runs after the month turns: last month's fuel report
+     * is ready. Pro only, and only when there were drives last month.
+     */
+    fun monthReport(context: Context, store: com.abeernch.civicobd.core.TripStore) {
+        com.abeernch.civicobd.core.Pro.refresh(context)
+        if (!com.abeernch.civicobd.core.Pro.active) return
+        val prefs = context.getSharedPreferences("pro", Context.MODE_PRIVATE)
+        val now = System.currentTimeMillis()
+        val (start, end) = com.abeernch.civicobd.core.MonthReports.bounds(now, 1)
+        val key = com.abeernch.civicobd.core.MonthReports.key(start)
+        if (prefs.getString("report_announced", null) == key) return
+        val f = com.abeernch.civicobd.core.MonthFigures.of(store.between(start, end))
+        prefs.edit().putString("report_announced", key).apply()
+        if (f.drives == 0) return
+        val month = java.text.SimpleDateFormat("MMMM", java.util.Locale.US).format(java.util.Date(start))
+        val intent = Intent(context, MainActivity::class.java)
+            .addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            .putExtra(EXTRA_TAB, "Stats")
+            .putExtra(EXTRA_REPORT, true)
+        val n = Notification.Builder(context, TRIPS)
+            .setSmallIcon(R.drawable.ic_note)
+            .setContentTitle("Your $month fuel report")
+            .setContentText("%.0f km, Rs %,.0f on fuel. Tap to see how it compares.".format(f.km, f.net))
+            .setContentIntent(PendingIntent.getActivity(context, 41, intent, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+            .setAutoCancel(true)
+            .build()
+        post(context, ID_REPORT, n)
+    }
+
     private fun post(context: Context, id: Int, n: Notification) {
         try {
             context.getSystemService(NotificationManager::class.java)?.notify(id, n)
@@ -56,7 +88,11 @@ object Alerts {
     /** "11.0 km · 11.3 km/L · Rs 381 · 24 min", and how it compares with the recent average. */
     fun tripEnded(context: Context, s: TripSummary, paused: Boolean = false, offerLocationOff: Boolean = false) {
         val t = s.trip
-        val (line, text) = s.notificationText()
+        // The drive summary is Pro. Free users get the notice only when it carries the location switch.
+        com.abeernch.civicobd.core.Pro.refresh(context)
+        val pro = com.abeernch.civicobd.core.Pro.active
+        if (!pro && !offerLocationOff) return
+        val (line, text) = if (pro) s.notificationText() else ("Drive saved. Location can go off now." to "")
         val more = if (paused) listOf(text, "The drive continues if you set off within 10 minutes.").filter { it.isNotBlank() }.joinToString(" ") else text
         val n = Notification.Builder(context, TRIPS)
             .setSmallIcon(R.drawable.ic_note)
@@ -109,6 +145,9 @@ object Alerts {
         // Forget codes that have gone, so a code coming back is announced again.
         settings.codesNotified = all.joinToString(",") { it.code }
         if (fresh.isEmpty() && !milNew) return
+        // Announcing new codes is Pro; the codes still show in the Car tab.
+        com.abeernch.civicobd.core.Pro.refresh(context)
+        if (!com.abeernch.civicobd.core.Pro.active) return
 
         val title = when {
             milNew -> "Check-engine light is on"

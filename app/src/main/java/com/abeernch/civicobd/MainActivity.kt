@@ -204,7 +204,10 @@ class MainActivity : ComponentActivity() {
         setContent {
             val systemDark = isSystemInDarkTheme()
             val tick = appearanceTick
+            // Read here so a change of Pro (unlocked, or the trial over) re-applies the look.
+            val proWhy = com.abeernch.civicobd.core.Pro.why
             SideEffect {
+                if (proWhy.ordinal < 0) Unit
                 Appearance.apply(settings, systemDark)
                 // Status and navigation bars follow the theme, with dark icons on the light theme.
                 window.statusBarColor = Palette.Background.toArgb()
@@ -427,7 +430,18 @@ class MainActivity : ComponentActivity() {
                             }
                         },
                     )
-                    Tab.Stats -> StatsScreen(store, fuel, live.tripsVersion + fuelTick, onExportTrips = ::exportTrips)
+                    Tab.Stats -> if (reportOpen && com.abeernch.civicobd.core.Pro.active) {
+                        com.abeernch.civicobd.ui.MonthReportScreen(store, fuel, live.tripsVersion + fuelTick, onBack = { reportOpen = false }) { file ->
+                            shareFile(file, "image/png")
+                        }
+                    } else {
+                        StatsScreen(store, fuel, live.tripsVersion + fuelTick, onExportTrips = ::exportTrips) {
+                            com.abeernch.civicobd.ui.ReportLink {
+                                if (com.abeernch.civicobd.core.Pro.active) reportOpen = true
+                                else com.abeernch.civicobd.ui.ProNav.ask("Monthly fuel report")
+                            }
+                        }
+                    }
                     Tab.Car -> if (fuelOpen) {
                         FuelScreen(
                             fuel = fuel, settings = settings, tank = tank, version = fuelTick,
@@ -481,11 +495,14 @@ class MainActivity : ComponentActivity() {
     // Which tab to show, and which drive to open, when a notification is tapped.
     private var jump by mutableStateOf<Pair<Tab, Int>?>(null)
     private var openTripId by mutableStateOf<Long?>(null)
+    // The monthly fuel report, open over the Stats tab.
+    private var reportOpen by mutableStateOf(false)
     private var jumpCount = 0
 
     private fun handleOpen(intent: Intent?) {
         val tab = intent?.getStringExtra(com.abeernch.civicobd.service.Alerts.EXTRA_TAB) ?: return
         val t = Tab.entries.firstOrNull { it.name == tab } ?: return
+        if (intent.getBooleanExtra(com.abeernch.civicobd.service.Alerts.EXTRA_REPORT, false)) reportOpen = true
         if (intent.hasExtra(com.abeernch.civicobd.service.Alerts.EXTRA_TRIP)) {
             openTripId = intent.getLongExtra(com.abeernch.civicobd.service.Alerts.EXTRA_TRIP, -1)
         }
@@ -496,6 +513,7 @@ class MainActivity : ComponentActivity() {
         super.onStart()
         // The trial may have run out while the app was away.
         com.abeernch.civicobd.core.Pro.refresh(this)
+        lifecycleScope.launch(Dispatchers.IO) { runCatching { com.abeernch.civicobd.service.Alerts.monthReport(this@MainActivity, store) } }
         startServiceIfAllowed()
         checkLocationSwitch()
         ContextCompat.registerReceiver(

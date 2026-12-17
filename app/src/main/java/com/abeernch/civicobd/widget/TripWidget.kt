@@ -45,7 +45,29 @@ class TripWidget : GlanceAppWidget() {
         val last = Period.All.range().let { (a, b) -> store.between(a, b) }.firstOrNull()
         val today = store.summary(Period.Today)
         val month = store.summary(Period.Month)
-        provideContent { Content(last?.let { Summary.of(listOf(it)) }, last?.startMs, today, month) }
+        com.abeernch.civicobd.core.Pro.refresh(context)
+        val pro = com.abeernch.civicobd.core.Pro.active
+        provideContent { if (pro) Content(last?.let { Summary.of(listOf(it)) }, last?.startMs, today, month) else Locked() }
+    }
+
+    /** The widget is Pro: free users see what it would show and where to unlock it. */
+    @androidx.compose.runtime.Composable
+    private fun Locked() {
+        Column(
+            GlanceModifier
+                .fillMaxSize()
+                .background(Color(0xFF0E0E0F))
+                .cornerRadius(20.dp)
+                .padding(14.dp)
+                .clickable(actionStartActivity<MainActivity>()),
+        ) {
+            Text("Civic  ·  PRO", style = TextStyle(color = ColorProvider(Color(0xFFFF8000)), fontSize = 15.sp, fontWeight = FontWeight.Bold))
+            Spacer(GlanceModifier.height(6.dp))
+            Text(
+                "Your last drive, today and this month on the home screen. Part of Pro: open the app, Settings, Pro.",
+                style = TextStyle(color = ColorProvider(Color(0xFFA6A6AD)), fontSize = 12.sp),
+            )
+        }
     }
 
     @androidx.compose.runtime.Composable

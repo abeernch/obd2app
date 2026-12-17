@@ -26,8 +26,14 @@ object Appearance {
     }
 
     fun apply(s: AppSettings, systemDark: Boolean) {
-        Palette.apply(isDark(s, systemDark), accent(s))
         Type.scale = size(s).scale
+        // The looks are Pro: free users get Night (the saved choice comes back with Pro). Text size stays free.
+        if (!com.abeernch.civicobd.core.Pro.active) {
+            Palette.apply(true, Preset.Night.accent)
+            Fonts.face = Preset.Night.face
+            return
+        }
+        Palette.apply(isDark(s, systemDark), accent(s))
         Fonts.face = face(s)
     }
 

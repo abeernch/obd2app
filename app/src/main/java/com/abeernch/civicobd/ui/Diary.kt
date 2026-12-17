@@ -234,14 +234,24 @@ internal fun DiaryScreen(
                 )
                 Text("Diary", style = Type.title, modifier = Modifier.weight(1f))
                 if (entries.isNotEmpty()) {
+                    val pro = com.abeernch.civicobd.core.Pro.active
                     Text(
                         "Share PDF", style = Type.body.copy(color = Palette.Accent),
-                        modifier = Modifier.clip(RoundedCornerShape(10.dp)).pressable(onClick = onExport).padding(8.dp),
+                        modifier = Modifier.clip(RoundedCornerShape(10.dp))
+                            .pressable { if (pro) onExport() else ProNav.ask("Maintenance record PDF") }.padding(8.dp),
                     )
+                    if (!pro) ProTag()
                 }
             }
         }
-        item { OutlineButton("New entry", color = Palette.Accent) { editEntry = null; editing = true } }
+        item {
+            // Free users keep up to five entries; more is Pro.
+            val full = !com.abeernch.civicobd.core.Pro.active && entries.size >= com.abeernch.civicobd.core.Pro.FREE_DIARY_ENTRIES
+            OutlineButton(if (full) "New entry  ·  Pro" else "New entry", color = Palette.Accent) {
+                if (full) ProNav.ask("More than ${com.abeernch.civicobd.core.Pro.FREE_DIARY_ENTRIES} diary entries")
+                else { editEntry = null; editing = true }
+            }
+        }
         if (entries.isEmpty()) {
             item {
                 Text(
