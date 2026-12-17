@@ -4,7 +4,7 @@ name: Check
 
 on:
   push:
-    branches: [pro]
+    branches: [checks]
 
 permissions:
   contents: write
