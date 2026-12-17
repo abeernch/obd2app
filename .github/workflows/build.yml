@@ -67,6 +67,16 @@ jobs:
             --title "Build ${{ github.run_number }}" \
             --notes "Built from ${{ github.sha }}. Download civic-obd.apk on the phone and install it."
 
+      - name: Publish the pro branch's APK
+        if: github.ref == 'refs/heads/pro'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete pro-preview --yes --cleanup-tag || true
+          gh release create pro-preview civic-obd.apk --prerelease \
+            --title "Pro preview, build ${{ github.run_number }}" \
+            --notes "Built from ${{ github.sha }} on the pro branch."
+
   ui-test:
     needs: build
     runs-on: ubuntu-latest
