@@ -194,7 +194,7 @@ fun ProSection(onImportOwnerKey: () -> Unit) {
                     .fillMaxWidth()
                     .border(1.dp, if (wrong) Palette.Warning else Palette.Hairline, RoundedCornerShape(8.dp))
                     .padding(horizontal = 10.dp, vertical = 10.dp)
-                    .semantics { contentDescription = "Unlock code" },
+                    .semantics { contentDescription = "Code box" },
             )
             if (wrong) Text("That code is not for this phone. Check it was made for the ID above.", style = Type.label.copy(color = Palette.Warning), modifier = Modifier.padding(top = 6.dp))
             Spacer(Modifier.height(10.dp))
@@ -204,6 +204,7 @@ fun ProSection(onImportOwnerKey: () -> Unit) {
                 }
                 Box(Modifier.weight(1f)) {
                     OutlineButton("Unlock", color = Palette.Accent) {
+                        if (code.isBlank()) return@OutlineButton
                         if (Pro.enterCode(context, code)) Toast.makeText(context, "Pro unlocked", Toast.LENGTH_SHORT).show()
                         else wrong = true
                     }

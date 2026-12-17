@@ -412,6 +412,7 @@ tap_text "All "; sleep 1.5; shot 41b_free_prompt_service
 tap_text "Not now"; sleep 1
 scroll_to "Fuel tank"; sleep 1; shot 41c_free_fuel_locked
 scroll_tap "Show all readings"; sleep 1.5; shot 41d_free_readings
+adb shell input swipe 540 1600 540 900 300; sleep 1; shot 41e_free_readings_lower
 tap_text "Trips"; sleep 2; shot 42_free_trips
 tap_text "Routes"; sleep 2; shot 42b_free_routes
 tap_text "Drives"; sleep 1
@@ -420,14 +421,15 @@ tap_text "This week"; sleep 1.5; shot 43b_free_periods
 adb shell input keyevent KEYCODE_BACK; sleep 1
 tap_text "Monthly fuel report"; sleep 1.5; shot 43c_free_prompt_report
 tap_text "Get Pro"; sleep 2.5; shot 44_free_settings_pro
-tap_text "Unlock code"; sleep 1
+adb shell input swipe 540 1600 540 1000 300; sleep 1
+tap_text "Code box"; sleep 1
 adb shell input text "AAAAA-BBBBB-CCCCC"; hide_keyboard
 tap_text "Unlock"; sleep 1.5; shot 44b_wrong_code
-tap_text "Unlock code"; sleep 1
-for n in $(seq 1 20); do adb shell input keyevent KEYCODE_DEL; done
+tap_text "Code box"; sleep 1
 adb shell input keyevent KEYCODE_MOVE_END
 for n in $(seq 1 20); do adb shell input keyevent KEYCODE_DEL; done
 adb shell input text "WL8YH-JYPDW-TAQVS-9JUE6-4Y8Q4-UMXF6-7FY5B-LJES4-97GS3-D4XBM-Y2FE6-L74VR-XHS89-SDJ7J-UDFAU-BYGXS-7H5HB-KDWJD-M94UP-ZQNDC-CUS"; hide_keyboard
+shot 44b2_code_typed
 tap_text "Unlock"; sleep 2; shot 44c_unlocked
 tap_text "Stats"; sleep 2
 tap_text "Monthly fuel report"; sleep 3; shot 45_month_report
