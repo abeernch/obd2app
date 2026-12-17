@@ -48,6 +48,7 @@ fun SettingsScreen(
     live: com.abeernch.civicobd.core.LiveState? = null,
     onShareLog: () -> Unit = {},
     onImport: () -> Unit = {},
+    onImportOwnerKey: () -> Unit = {},
 ) {
     var price by remember { mutableStateOf(fmt(settings.fuelPrice, 0)) }
     var factor by remember { mutableStateOf(fmt(settings.fuelFactor, 2)) }
@@ -60,6 +61,8 @@ fun SettingsScreen(
             .padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(28.dp),
     ) {
+        ProSection(onImportOwnerKey)
+
         Section("Appearance") {
             // Re-read on every change so the chips always show what is saved.
             var tick by remember { mutableStateOf(0) }

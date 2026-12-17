@@ -81,6 +81,15 @@ class MainActivity : ComponentActivity() {
     private val pickBackup =
         registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri -> if (uri != null) restoreBackup(uri) }
 
+    // The owner's key file: makes this the owner's copy, which is always Pro and can make codes for others.
+    private val pickOwnerKey =
+        registerForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+            if (uri == null) return@registerForActivityResult
+            val text = runCatching { contentResolver.openInputStream(uri)?.bufferedReader()?.use { it.readText() } }.getOrNull() ?: ""
+            val ok = com.abeernch.civicobd.core.Pro.importOwnerKey(this, text)
+            android.widget.Toast.makeText(this, if (ok) "Owner key imported. This is the owner's copy." else "That file is not the owner key.", android.widget.Toast.LENGTH_LONG).show()
+        }
+
     // True while the app is shrunk to the floating window over another app.
     private var inPip by mutableStateOf(false)
 
@@ -121,6 +130,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         settings = AppSettings(this)
+        com.abeernch.civicobd.core.Pro.refresh(this)
+        // Test build only: start free (trial over), in the trial, or as Pro.
+        intent.getStringExtra("pro_state")?.takeIf { BuildConfig.TEST_HOOKS }?.let { com.abeernch.civicobd.core.Pro.force(this, it) }
+        com.abeernch.civicobd.ui.ProNav.openPro = { jump = Tab.Settings to ++jumpCount }
         stoppedAtMs = savedInstanceState?.getLong("stoppedAtMs") ?: 0L
         introArmed = savedInstanceState == null
         // Map tiles are cached inside the app's own folders; the user agent identifies the app to the tile server.
@@ -346,7 +359,7 @@ class MainActivity : ComponentActivity() {
                     Tab.Drive -> DriveScreen(
                         live, today, tank, settings = settings,
                         locationOk = locationOk,
-                        onHud = { hud = true },
+                        onHud = { if (com.abeernch.civicobd.core.Pro.active) hud = true else com.abeernch.civicobd.ui.ProNav.ask("HUD mode") },
                         completed = completed,
                         goodbyePending = goodbyePending,
                         onGoodbyePlayed = { completed = completed?.copy(played = true) },
@@ -452,9 +465,11 @@ class MainActivity : ComponentActivity() {
                         live = live,
                         onShareLog = ::shareLog,
                         onImport = { pickFiles.launch(arrayOf("text/*", "application/octet-stream", "*/*")) },
+                        onImportOwnerKey = { pickOwnerKey.launch(arrayOf("*/*")) },
                     )
                 }
             }
+            com.abeernch.civicobd.ui.ProPrompt()
             if (hud) HudScreen(live) { hud = false }
             if (inPip) com.abeernch.civicobd.ui.PipView(live)
             }
@@ -479,6 +494,8 @@ class MainActivity : ComponentActivity() {
 
     override fun onStart() {
         super.onStart()
+        // The trial may have run out while the app was away.
+        com.abeernch.civicobd.core.Pro.refresh(this)
         startServiceIfAllowed()
         checkLocationSwitch()
         ContextCompat.registerReceiver(
@@ -551,7 +568,7 @@ class MainActivity : ComponentActivity() {
         packageManager.hasSystemFeature(PackageManager.FEATURE_PICTURE_IN_PICTURE)
 
     /** Whether leaving the app now should shrink it to the floating window. */
-    private fun wantsPip() = settings.floatingWindow && LiveBus.state.value.trip.active && pipSupported()
+    private fun wantsPip() = com.abeernch.civicobd.core.Pro.active && settings.floatingWindow && LiveBus.state.value.trip.active && pipSupported()
 
     private fun pipParams(): android.app.PictureInPictureParams {
         val b = android.app.PictureInPictureParams.Builder().setAspectRatio(android.util.Rational(16, 9))

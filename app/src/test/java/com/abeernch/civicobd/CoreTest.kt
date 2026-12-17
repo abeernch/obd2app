@@ -873,4 +873,33 @@ class CoreTest {
         val late = M.merged(emptyList()).take(5).map { it.copy(doneKm = 0.0) }.filter { it.everyKm != null }
         assertEquals(late.size, M.comingUp(late.map { M.status(it, odo) }).size)
     }
+
+    @Test
+    fun proCodesWorkOnTheirPhoneOnly() {
+        val L = com.abeernch.civicobd.core.License
+        // A code the owner's key made (outside the app) for a made-up phone: it unlocks that phone and no other.
+        val issued = "WL8YH-JYPDW-TAQVS-9JUE6-4Y8Q4-UMXF6-7FY5B-LJES4-97GS3-D4XBM-Y2FE6-L74VR-XHS89-SDJ7J-UDFAU-BYGXS-7H5HB-KDWJD-M94UP-ZQNDC-CUS"
+        assertTrue(L.verify("1a2b 3c4d 5e6f 7081", issued))
+        assertTrue(L.verify("1A2B3C4D5E6F7081", issued.lowercase().replace("-", " ")))
+        assertTrue(!L.verify("1A2B3C4D5E6F7082", issued))
+        assertTrue(!L.verify("1A2B3C4D5E6F7081", issued.replaceFirst('W', 'X')))
+        assertTrue(!L.verify("1A2B3C4D5E6F7081", ""))
+        assertTrue(!L.verify("1A2B3C4D5E6F7081", "not a code at all"))
+        // Codes made in the app round-trip, and another key's codes are refused.
+        val gen = java.security.KeyPairGenerator.getInstance("EC").apply { initialize(256) }
+        repeat(20) { i ->
+            val pair = gen.generateKeyPair()
+            val id = "%016X".format(i * 7919L + 12345)
+            val code = L.codeFor(pair.private, id)
+            assertEquals(103 + 20, code.length)
+            assertTrue(L.verify(id, code, pair.public))
+            assertTrue(!L.verify(id, code))
+            assertTrue(L.isOwnerKey(pair.private, pair.public))
+            assertTrue(!L.isOwnerKey(pair.private))
+        }
+        assertEquals("1A2B 3C4D 5E6F 7081", L.showId("1a2b3c4d5e6f7081"))
+        assertEquals("00000000000ABCDE", L.normalId("abcde"))
+        val bytes = ByteArray(64) { (it * 37 + 11).toByte() }
+        assertTrue(bytes.contentEquals(L.decode(L.encode(bytes))))
+    }
 }

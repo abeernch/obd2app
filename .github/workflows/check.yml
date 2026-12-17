@@ -1,0 +1,43 @@
+# On pushes to work branches: compile and run the unit tests only, fast.
+# The compiler and test output is published as the "check" release, to read without signing in.
+name: Check
+
+on:
+  push:
+    branches: [pro]
+
+permissions:
+  contents: write
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Compile and test
+        run: |
+          set -o pipefail
+          gradle :app:testDebugUnitTest :app:assembleUitest --no-daemon --console=plain 2>&1 | tee check-log.txt
+          echo "exit=$?" >> check-log.txt
+
+      - name: Publish check release
+        if: always()
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          grep -E "^e: |error:|FAILED|BUILD|tests completed" check-log.txt > check-summary.txt || true
+          (cd app/build/test-results 2>/dev/null && zip -qr ../../../test-results.zip . ) || true
+          cp app/build/outputs/apk/uitest/app-uitest.apk . 2>/dev/null || true
+          gh release delete check --yes --cleanup-tag || true
+          gh release create check $(ls check-log.txt check-summary.txt test-results.zip app-uitest.apk 2>/dev/null) \
+            --prerelease --title "Check ${{ github.run_number }}" --notes "From ${{ github.sha }}."
