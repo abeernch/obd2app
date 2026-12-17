@@ -49,7 +49,9 @@ object Backup {
 
     /** Replaces all data with the backup. The caller restarts the app afterwards. */
     fun restore(context: Context, input: InputStream) {
-        var dbBytes: ByteArray? = null
+        // The database goes to a file aside as it is read: it can be far larger than the memory an app may use.
+        val dbIn = File(context.cacheDir, "restore-db.tmp").apply { delete() }
+        var hasDb = false
         var prefs: JSONObject? = null
         // Photos are unpacked aside first, and take the place of the current ones only with the rest.
         val incoming = File(context.cacheDir, "restore-photos").apply { deleteRecursively(); mkdirs() }
@@ -57,7 +59,7 @@ object Backup {
             while (true) {
                 val entry = zip.nextEntry ?: break
                 when {
-                    entry.name == DB_ENTRY -> dbBytes = zip.readBytes()
+                    entry.name == DB_ENTRY -> { dbIn.outputStream().use { zip.copyTo(it) }; hasDb = true }
                     entry.name == PREFS_ENTRY -> prefs = JSONObject(String(zip.readBytes()))
                     entry.name.startsWith(PHOTO_PREFIX) -> {
                         // The name only, never a path out of the folder.
@@ -67,15 +69,18 @@ object Backup {
                 }
             }
         }
-        val bytes = dbBytes ?: throw IllegalArgumentException("This file is not a Civic OBD backup")
-        require(bytes.size > 100 && String(bytes, 0, 15) == "SQLite format 3") { "The backup's database is damaged" }
+        if (!hasDb) throw IllegalArgumentException("This file is not a Civic OBD backup")
+        val head = ByteArray(15)
+        val read = dbIn.inputStream().use { it.read(head) }
+        require(dbIn.length() > 100 && read == 15 && String(head) == "SQLite format 3") { dbIn.delete(); "The backup's database is damaged" }
 
         TripStore.closeForRestore()
         val db = context.getDatabasePath("trips.db")
         File(db.path + "-wal").delete()
         File(db.path + "-shm").delete()
         File(db.path + "-journal").delete()
-        db.writeBytes(bytes)
+        dbIn.copyTo(db, overwrite = true)
+        dbIn.delete()
         prefs?.let { jsonToPrefs(context, it) }
         val photos = Diary.dir(context)
         photos.deleteRecursively()
